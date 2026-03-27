@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Performance Metrics | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="hero-card reveal">
+  <h2>Model Performance Metrics</h2>
+  <p class="subtitle">Detailed analysis of model accuracy and fairness</p>
+</section>
+
+<section class="panel reveal delay-1">
+  <h3>Classification Performance</h3>
+  <div class="metrics-grid">
+    <div class="metric-box">
+      <span class="metric-label">Accuracy</span>
+      <span class="metric-value">{{ '%.1f'|format(metrics.accuracy * 100) }}%</span>
+      <span class="metric-desc">Overall prediction accuracy</span>
+    </div>
+    <div class="metric-box">
+      <span class="metric-label">Precision</span>
+      <span class="metric-value">{{ '%.3f'|format(metrics.precision) }}</span>
+      <span class="metric-desc">True positives / All positives</span>
+    </div>
+    <div class="metric-box">
+      <span class="metric-label">Recall</span>
+      <span class="metric-value">{{ '%.3f'|format(metrics.recall) }}</span>
+      <span class="metric-desc">True positives / Actual positives</span>
+    </div>
+    <div class="metric-box">
+      <span class="metric-label">F1-Score</span>
+      <span class="metric-value">{{ '%.3f'|format(metrics.f1) }}</span>
+      <span class="metric-desc">Balance of precision and recall</span>
+    </div>
+    <div class="metric-box">
+      <span class="metric-label">AUC-ROC</span>
+      <span class="metric-value">{{ '%.3f'|format(metrics.auc_roc) }}</span>
+      <span class="metric-desc">Area under ROC curve</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel reveal delay-2">
+  <h3>Confusion Matrix</h3>
+  <div class="confusion-matrix">
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <th>Predicted Suitable</th>
+          <th>Predicted Not Suitable</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Actually Suitable</strong></td>
+          <td class="tp">TP: {{ metrics.tp }}</td>
+          <td class="fn">FN: {{ metrics.fn }}</td>
+        </tr>
+        <tr>
+          <td><strong>Actually Not Suitable</strong></td>
+          <td class="fp">FP: {{ metrics.fp }}</td>
+          <td class="tn">TN: {{ metrics.tn }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted-note">
+    TP and TN are correct decisions. FP and FN indicate model mistakes that may affect hiring quality.
+  </p>
+</section>
+
+<section class="panel reveal delay-3">
+  <h3>Fairness Analysis by Demographics</h3>
+  {% if fairness.by_group %}
+    <div class="fairness-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Demographic Group</th>
+            <th>Total Evaluated</th>
+            <th>Selected</th>
+            <th>Selection Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for gender, data in fairness.by_group.items() %}
+            <tr>
+              <td><strong>{{ gender|title }}</strong></td>
+              <td>{{ data.total }}</td>
+              <td>{{ data.selected }}</td>
+              <td>{{ '%.1f'|format(data.rate * 100) }}%</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="theme-callout">
+      <strong>Key Insight:</strong> Similar selection rates across groups generally indicate better fairness behavior.
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-4">
+  <h3>Disparate Impact Ratio (80% Rule)</h3>
+  {% if fairness.disparate_impact %}
+    <p class="muted-note">
+      If a group's selection rate is less than 80% of another group, there may be adverse impact risk.
+    </p>
+    <div class="impact-list">
+      {% for label, di in fairness.disparate_impact.items() %}
+        <div class="impact-row {% if di.adverse_impact %}impact-bad{% else %}impact-good{% endif %}">
+          <strong>{{ label|replace('_', ' ')|upper }}</strong>
+          <span>Rate 1: {{ '%.1f'|format(di.rate1 * 100) }}% | Rate 2: {{ '%.1f'|format(di.rate2 * 100) }}%</span>
+          <span>
+            Ratio:
+            <span class="status-text {% if di.adverse_impact %}status-critical{% else %}status-good{% endif %}">
+              {{ '%.3f'|format(di.ratio) }}
+            </span>
+            {% if di.adverse_impact %} Adverse impact detected{% else %} Within threshold{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-5">
+  <h3>Performance Interpretation</h3>
+  <div class="interpretation-guide">
+    <div class="guide-item">
+      <h4>Accuracy</h4>
+      <p>{% if metrics.accuracy > 0.85 %}Excellent overall predictive reliability.{% elif metrics.accuracy > 0.75 %}Good baseline performance with room to improve.{% else %}Model quality may need additional data or tuning.{% endif %}</p>
+    </div>
+    <div class="guide-item">
+      <h4>Precision</h4>
+      <p>{% if metrics.precision > 0.8 %}Low false-positive risk on suitable predictions.{% elif metrics.precision > 0.6 %}Moderate reliability on positive predictions.{% else %}High false-positive risk; review accepted candidates carefully.{% endif %}</p>
+    </div>
+    <div class="guide-item">
+      <h4>Recall</h4>
+      <p>{% if metrics.recall > 0.8 %}Most suitable candidates are being captured.{% elif metrics.recall > 0.6 %}Some suitable candidates may be missed.{% else %}Potentially rejecting too many good candidates.{% endif %}</p>
+    </div>
+    <div class="guide-item">
+      <h4>F1-Score</h4>
+      <p>{% if metrics.f1 > 0.8 %}Strong precision and recall balance.{% elif metrics.f1 > 0.6 %}Reasonable balance between false positives and misses.{% else %}Balance is weak; revisit model thresholds and data quality.{% endif %}</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel reveal delay-6 center-actions">
+  <a href="{{ url_for('debiasing_dashboard') }}" class="btn-inline">Debiasing Dashboard</a>
+  <a href="{{ url_for('download_report') }}" class="btn-inline">Download Report</a>
+  <a href="{{ url_for('dashboard') }}" class="btn-inline">Back to Dashboard</a>
+</section>
+{% endblock %}

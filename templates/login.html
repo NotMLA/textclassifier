@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Login | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="hero-card narrow reveal">
+  <h2>Welcome Back</h2>
+  <p class="subtitle">Classic interface, colorful insight-driven hiring.</p>
+
+  <form method="post" class="stack-form">
+    <label>Email</label>
+    <input type="email" name="email" required>
+
+    <label>Password</label>
+    <input type="password" name="password" required>
+
+    <button type="submit">Login</button>
+  </form>
+
+  <p class="switch-link">No account yet? <a href="{{ url_for('signup') }}">Create one</a>.</p>
+</section>
+{% endblock %}

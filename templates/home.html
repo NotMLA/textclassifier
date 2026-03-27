@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Welcome | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="front-page reveal">
+  <div class="logo-center" aria-label="Hiring Classifier logo">
+    <span class="logo-mark">HC</span>
+  </div>
+
+  <h2 class="front-title">Hiring Classifier</h2>
+  {% if logged_in and user_email %}
+    <p class="front-subtitle">Logged in as <strong>{{ user_email }}</strong></p>
+    <div class="front-actions" role="navigation" aria-label="Logged in options">
+      <a href="{{ url_for('dashboard') }}" class="front-link">Go to Dashboard</a>
+      <span class="divider-dot"></span>
+      <a href="{{ url_for('logout') }}" class="front-link">Logout</a>
+    </div>
+  {% else %}
+    <p class="front-subtitle">Classic intelligence for modern recruitment decisions</p>
+
+    <div class="front-actions" role="navigation" aria-label="Authentication options">
+      <a href="{{ url_for('login') }}" class="front-link">Login</a>
+      <span class="divider-dot"></span>
+      <a href="{{ url_for('signup') }}" class="front-link">Sign Up</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

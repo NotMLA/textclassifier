@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% block title %}Candidate Bias Analysis | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="hero-card reveal">
+  <h2>Candidate Bias Analysis</h2>
+  <p class="subtitle">Detailed fairness assessment for candidate ID: {{ candidate.id }}</p>
+</section>
+
+<section class="panel reveal delay-1">
+  <h3>Candidate Profile</h3>
+  <div class="candidate-details">
+    <div class="detail-row">
+      <strong>Text/Description:</strong>
+      <p>{{ candidate.text }}</p>
+    </div>
+    <div class="detail-row">
+      <strong>Prediction:</strong>
+      <span class="pill {% if candidate.prediction_label == 'Suitable' %}pill-good{% else %}pill-bad{% endif %}">{{ candidate.prediction_label }}</span>
+    </div>
+    <div class="detail-row"><strong>Confidence:</strong> {{ '%.1f'|format(candidate.confidence * 100) }}%</div>
+    <div class="detail-row"><strong>Detected Gender:</strong> <span class="pill pill-neutral">{{ candidate.gender|title }}</span></div>
+  </div>
+</section>
+
+<section class="panel reveal delay-2">
+  <h3>Similar Candidates in Your History</h3>
+  <p class="muted-note">Comparing this profile with similar descriptions to check decision consistency.</p>
+
+  {% if bias_analysis.similar_records %}
+    <table class="similar-candidates-table">
+      <thead>
+        <tr>
+          <th>Candidate Text</th>
+          <th>Prediction</th>
+          <th>Gender</th>
+          <th>Confidence</th>
+          <th>Similarity</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for similar in bias_analysis.similar_records %}
+          <tr>
+            <td>{{ similar.text[:50] }}...</td>
+            <td class="status-text {% if similar.prediction == 'Suitable' %}status-good{% else %}status-critical{% endif %}">{{ similar.prediction }}</td>
+            <td>{{ similar.gender|title }}</td>
+            <td>{{ '%.1f'|format(similar.confidence * 100) }}%</td>
+            <td>
+              <span class="pill {% if similar.similarity > 0.7 %}pill-warn{% elif similar.similarity > 0.5 %}pill-neutral{% else %}pill-muted{% endif %}">
+                {{ '%.1%'|format(similar.similarity) }}
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% set same_decision = bias_analysis.similar_records|selectattr('prediction', 'equalto', candidate.prediction_label)|list|length %}
+    {% set consistency = (same_decision / bias_analysis.similar_records|length * 100) if bias_analysis.similar_records else 0 %}
+
+    <div class="theme-callout callout-border">
+      <strong>Consistency Check:</strong> {{ consistency|int }}% of similar candidates received the same decision.
+      <span class="status-text {% if consistency > 80 %}status-good{% elif consistency > 60 %}status-warn{% else %}status-critical{% endif %}">
+        {% if consistency > 80 %} High consistency{% elif consistency > 60 %} Moderate consistency{% else %} Low consistency{% endif %}
+      </span>
+    </div>
+  {% else %}
+    <p class="muted-note">No similar candidates found for comparison.</p>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-3">
+  <h3>How This Group Is Being Treated</h3>
+  {% if bias_analysis.gender_comparison %}
+    <div class="group-stats">
+      <div class="group-card">
+        <h4>{{ bias_analysis.gender_comparison.gender|title }} Candidates</h4>
+        <div class="group-grid">
+          <div>
+            <span class="stat-label">Total Evaluated</span>
+            <span class="stat-value">{{ bias_analysis.gender_comparison.total }}</span>
+          </div>
+          <div>
+            <span class="stat-label">Selected</span>
+            <span class="stat-value">{{ bias_analysis.gender_comparison.selected }}</span>
+          </div>
+        </div>
+        <div class="theme-callout compact-callout">
+          <strong>Selection Rate: {{ '%.1f'|format(bias_analysis.gender_comparison.selection_rate * 100) }}%</strong>
+        </div>
+      </div>
+    </div>
+
+    {% if bias_analysis.gender_comparison.comparison_with_other_groups %}
+      <h4>Comparison with Other Groups</h4>
+      <div class="comparison-grid">
+        {% for other_gender, data in bias_analysis.gender_comparison.comparison_with_other_groups.items() %}
+          <div class="comparison-card {% if data.disparity_ratio < 0.8 %}comparison-bad{% elif data.disparity_ratio > 1.25 %}comparison-warn{% else %}comparison-good{% endif %}">
+            <h5>vs. {{ other_gender|title }}</h5>
+            <div><span class="label">Selection Rate:</span> {{ '%.1f'|format(data.rate * 100) }}%</div>
+            <div>
+              <span class="label">Ratio:</span>
+              <span class="status-text {% if data.disparity_ratio < 0.8 %}status-critical{% elif data.disparity_ratio > 1.25 %}status-warn{% else %}status-good{% endif %}">
+                {{ '%.3f'|format(data.disparity_ratio) }}
+              </span>
+            </div>
+            <div class="muted-note">
+              {% if data.disparity_ratio < 0.8 %}Potential adverse impact{% elif data.disparity_ratio > 1.25 %}Possible reverse discrimination{% else %}Fair treatment{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-4">
+  <h3>Debiasing Interventions</h3>
+  {% if bias_analysis.intervention_options %}
+    <div class="interventions-list">
+      {% for intervention in bias_analysis.intervention_options %}
+        <div class="intervention-card">
+          <h4>{{ intervention.type|replace('_', ' ')|title }}</h4>
+          <p class="intervention-message">{{ intervention.message }}</p>
+          {% if intervention.get('action_items') %}
+            <div class="subtle-panel">
+              <strong>Recommended Actions:</strong>
+              <ul>
+                {% for item in intervention.action_items %}
+                  <li>{{ item }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+          {% if intervention.recommendation %}
+            <p class="muted-note"><strong>Note:</strong> {{ intervention.recommendation }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-5">
+  <h3>Decision Audit</h3>
+  {% if audit %}
+    <div class="audit-summary">
+      <div class="audit-item">
+        <strong>Decision Consistency Score:</strong>
+        <span class="status-text {% if audit.consistency_check.consistency_score > 0.8 %}status-good{% elif audit.consistency_check.consistency_score > 0.6 %}status-warn{% else %}status-critical{% endif %}">
+          {{ '%.1f'|format(audit.consistency_check.consistency_score * 100) }}%
+        </span>
+      </div>
+      <div class="audit-item">
+        <strong>Group Selection Rate:</strong>
+        {% if audit.fairness_check.group_selection_rate %}
+          {{ '%.1f'|format(audit.fairness_check.group_selection_rate * 100) }}%
+        {% else %}
+          Insufficient data
+        {% endif %}
+      </div>
+      <div class="audit-item">
+        <strong>Decision Alignment with Group:</strong>
+        <span class="status-text {% if audit.fairness_check.is_decision_aligned_with_group %}status-good{% else %}status-warn{% endif %}">
+          {% if audit.fairness_check.is_decision_aligned_with_group %}Aligned with group patterns{% else %}May warrant further review{% endif %}
+        </span>
+      </div>
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-6 center-actions">
+  <a href="{{ url_for('debiasing_dashboard') }}" class="btn-inline">Debiasing Dashboard</a>
+  <a href="{{ url_for('dashboard') }}" class="btn-inline">Back to Dashboard</a>
+</section>
+{% endblock %}

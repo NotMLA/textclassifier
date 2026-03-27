@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}Debiasing Dashboard | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="hero-card reveal">
+  <h2>Interactive Debiasing Dashboard</h2>
+  <p class="subtitle">Analyze and mitigate bias in your hiring process</p>
+</section>
+
+<section class="stats-grid reveal">
+  <article class="stat-card">
+    <span>Total Predictions</span>
+    <strong>{{ total_predictions }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Bias Issues Found</span>
+    <strong class="status-text {% if recommendations|length > 2 %}status-critical{% elif recommendations|length > 0 %}status-warn{% else %}status-good{% endif %}">
+      {{ recommendations|length }}
+    </strong>
+  </article>
+  <article class="stat-card">
+    <span>Fairness Status</span>
+    <strong class="status-text {% if recommendations|length > 2 %}status-critical{% elif recommendations|length > 0 %}status-warn{% else %}status-good{% endif %}">
+      {% if recommendations|length > 2 %}Critical{% elif recommendations|length > 0 %}Attention{% else %}Good{% endif %}
+    </strong>
+  </article>
+</section>
+
+<section class="panel reveal delay-1">
+  <h3>Key Debiasing Recommendations</h3>
+  {% if recommendations %}
+    <div class="recommendations-list">
+      {% for rec in recommendations %}
+        <div class="recommendation-card severity-{{ rec.severity }}">
+          <div class="rec-header">
+            <span class="severity-badge severity-{{ rec.severity }}">{{ rec.severity|upper }}</span>
+            <span class="rec-type">{{ rec.type|replace('_', ' ')|title }}</span>
+          </div>
+          <p class="rec-message">{{ rec.message }}</p>
+          <div class="rec-action">
+            <strong>Recommended Action:</strong> {{ rec.action }}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="success-message">
+      No significant bias issues detected. Continue monitoring with best practices.
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-2">
+  <h3>Fairness Analysis by Demographics</h3>
+  {% if fairness.by_group %}
+    <div class="fairness-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Demographic Group</th>
+            <th>Total</th>
+            <th>Selected</th>
+            <th>Selection Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for gender, data in fairness.by_group.items() %}
+            <tr>
+              <td><strong>{{ gender|title }}</strong></td>
+              <td>{{ data.total }}</td>
+              <td>{{ data.selected }}</td>
+              <td>
+                <strong class="status-text {% if data.rate < 0.3 %}status-critical{% elif data.rate < 0.5 %}status-warn{% else %}status-good{% endif %}">
+                  {{ '%.1f'|format(data.rate * 100) }}%
+                </strong>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {% if fairness.disparate_impact %}
+    <div class="section-divider">
+      <h4>Disparate Impact Analysis (80% Rule)</h4>
+      <p class="muted-note">A ratio below 0.8 indicates potential discriminatory impact.</p>
+      {% for label, di in fairness.disparate_impact.items() %}
+        <div class="impact-row {% if di.adverse_impact %}impact-bad{% else %}impact-good{% endif %}">
+          <strong>{{ label|replace('_', ' ')|upper }}</strong>
+          <span>
+            Ratio:
+            <span class="status-text {% if di.adverse_impact %}status-critical{% else %}status-good{% endif %}">
+              {{ '%.3f'|format(di.ratio) }}
+            </span>
+            {% if di.adverse_impact %} Adverse impact{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-3">
+  <h3>Bias Mitigation Action Plan</h3>
+
+  <div class="theme-callout">
+    <strong>Summary:</strong> {{ plan.summary }}
+  </div>
+
+  {% if plan.immediate_actions %}
+    <h4>Immediate Actions Required</h4>
+    <div class="action-list">
+      {% for action in plan.immediate_actions %}
+        <div class="action-item action-critical">
+          <div class="action-title">{{ action.action }}</div>
+          <div class="action-meta"><strong>Why:</strong> {{ action.reason }}</div>
+          <div class="action-meta"><strong>Timeline:</strong> {{ action.timeline }} | <strong>Owner:</strong> {{ action.owner }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if plan.short_term_fixes %}
+    <h4>Short-term Fixes (2-4 weeks)</h4>
+    <div class="action-list">
+      {% for fix in plan.short_term_fixes %}
+        <div class="action-item action-warn">
+          <div class="action-title">{{ fix.action }}</div>
+          <div class="action-meta"><strong>Why:</strong> {{ fix.reason }}</div>
+          <div class="action-meta"><strong>Timeline:</strong> {{ fix.timeline }} | <strong>Success Metric:</strong> {{ fix.success_metric }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if plan.long_term_strategy %}
+    <h4>Long-term Strategy (3+ months)</h4>
+    <div class="action-list">
+      {% for strategy in plan.long_term_strategy %}
+        <div class="action-item action-good">
+          <div class="action-title">{{ strategy.initiative }}</div>
+          <div class="action-meta"><strong>Objective:</strong> {{ strategy.objective }}</div>
+          <div class="action-meta"><strong>Timeline:</strong> {{ strategy.timeline }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel reveal delay-4 center-actions">
+  <a href="{{ url_for('download_report') }}" class="btn-inline">Download Full PDF Report</a>
+  <a href="{{ url_for('performance_metrics') }}" class="btn-inline">View Performance Metrics</a>
+  <a href="{{ url_for('dashboard') }}" class="btn-inline">Back to Dashboard</a>
+</section>
+{% endblock %}

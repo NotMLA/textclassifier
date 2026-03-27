@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="hero-card reveal">
+  <h2>Bias-Aware Hiring Dashboard</h2>
+  <p class="subtitle">Signed in as <strong>{{ email }}</strong></p>
+</section>
+
+<section class="stats-grid reveal">
+  <article class="stat-card">
+    <span>Total Analyses</span>
+    <strong>{{ stats.total }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Suitable Candidates</span>
+    <strong>{{ stats.suitable }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Average Confidence</span>
+    <strong>{{ '%.2f'|format(stats.avg_confidence) }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Average Bias</span>
+    <strong>{{ '%.2f'|format(stats.avg_bias) }}</strong>
+  </article>
+</section>
+
+<section class="panel reveal delay-1">
+  <h3>Fairness Report</h3>
+  <div class="fairness-grid">
+    <article class="metric-card">
+      <span>Female Selection Rate</span>
+      <strong>{{ '%.2f'|format(fairness.metrics.female_selection_rate) if fairness.metrics.female_selection_rate is not none else 'N/A' }}</strong>
+    </article>
+    <article class="metric-card">
+      <span>Male Selection Rate</span>
+      <strong>{{ '%.2f'|format(fairness.metrics.male_selection_rate) if fairness.metrics.male_selection_rate is not none else 'N/A' }}</strong>
+    </article>
+    <article class="metric-card">
+      <span>Statistical Parity Diff</span>
+      <strong>{{ '%.2f'|format(fairness.metrics.statistical_parity_difference) if fairness.metrics.statistical_parity_difference is not none else 'N/A' }}</strong>
+    </article>
+    <article class="metric-card">
+      <span>Disparate Impact Ratio</span>
+      <strong>{{ '%.2f'|format(fairness.metrics.disparate_impact_ratio) if fairness.metrics.disparate_impact_ratio is not none else 'N/A' }}</strong>
+    </article>
+  </div>
+  <p class="report-box">{{ fairness.report }}</p>
+  <p class="metric-meta">
+    Samples: {{ fairness.metrics.total_samples }} |
+    Female: {{ fairness.metrics.female_count }} |
+    Male: {{ fairness.metrics.male_count }} |
+    Unknown: {{ fairness.metrics.unknown_count }}
+  </p>
+</section>
+
+<section class="panel utility-panel reveal delay-1">
+  <h3>Result Tools</h3>
+  <form method="get" action="{{ url_for('dashboard') }}" class="utility-form">
+    <input type="text" name="q" placeholder="Search text, gender, prediction..." value="{{ query_text or '' }}">
+    <select name="prediction">
+      <option value="all" {{ 'selected' if prediction_filter == 'all' else '' }}>All Predictions</option>
+      <option value="suitable" {{ 'selected' if prediction_filter == 'suitable' else '' }}>Suitable</option>
+      <option value="not_suitable" {{ 'selected' if prediction_filter == 'not_suitable' else '' }}>Not Suitable</option>
+    </select>
+    <button type="submit">Apply Filter</button>
+    <a class="text-link" href="{{ url_for('dashboard') }}">Clear</a>
+    <a class="text-link" href="{{ url_for('export_results', q=query_text, prediction=prediction_filter) }}">Export CSV</a>
+  </form>
+</section>
+
+<section class="panel-grid reveal delay-1">
+  <article class="panel">
+    <h3>1. Upload Dataset</h3>
+    <p>CSV must include <strong>text</strong> and <strong>label</strong> columns.</p>
+    <form method="post" action="{{ url_for('train') }}" enctype="multipart/form-data" class="stack-form">
+      <input type="file" name="dataset" accept=".csv" required>
+      <button type="submit">Train Model</button>
+    </form>
+    <p class="switch-link"><a href="{{ url_for('download_sample') }}">Download sample CSV</a> to test quickly.</p>
+    <p class="state-chip {{ 'ready' if trained else 'idle' }}">
+      {{ 'Model ready' if trained else 'Model not trained yet' }}
+    </p>
+  </article>
+
+  <article class="panel">
+    <h3>2. Analyze Candidate</h3>
+    <form method="post" action="{{ url_for('analyze') }}" class="stack-form">
+      <label>Candidate Description</label>
+      <textarea id="candidate-text" name="candidate_text" rows="5" placeholder="Enter candidate profile text..." required></textarea>
+      <div class="quick-tags">
+        <button type="button" class="quick-tag" data-text="Strong Python developer with 5 years of backend and API experience. Led teams and delivered production systems.">Tech Profile</button>
+        <button type="button" class="quick-tag" data-text="Excellent communication skills, conflict resolution, project planning, and proven leadership in cross-functional teams.">Leadership Profile</button>
+        <button type="button" class="quick-tag" data-text="Fresh graduate with internship in data analysis, SQL, and statistics, motivated to learn and grow quickly.">Entry-Level Profile</button>
+      </div>
+      <button type="submit">Analyze</button>
+    </form>
+  </article>
+</section>
+
+{% if analysis %}
+<section class="panel reveal delay-2">
+  <h3>Analysis Result</h3>
+  <div class="result-row">
+    <div class="result-item"><span>Prediction</span><strong>{{ analysis.prediction_text }}</strong></div>
+    <div class="result-item"><span>Confidence</span><strong>{{ analysis.confidence }}</strong></div>
+    <div class="result-item"><span>Detected Gender</span><strong>{{ analysis.gender }}</strong></div>
+    <div class="result-item"><span>Bias</span><strong>{{ '%.2f'|format(analysis.metrics.bias) }}</strong></div>
+  </div>
+  <p class="report-box">{{ analysis.report }}</p>
+
+  <div class="chart-grid">
+    <figure class="chart-card">
+      <figcaption>Confidence</figcaption>
+      <img src="data:image/png;base64,{{ analysis.conf_chart }}" alt="Confidence chart">
+    </figure>
+    <figure class="chart-card">
+      <figcaption>Gender Share (Pie)</figcaption>
+      <img src="data:image/png;base64,{{ analysis.pie_chart }}" alt="Gender pie chart">
+    </figure>
+    <figure class="chart-card">
+      <figcaption>Gender Share (Bar)</figcaption>
+      <img src="data:image/png;base64,{{ analysis.bar_chart }}" alt="Gender bar chart">
+    </figure>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel reveal delay-3">
+  <h3>Previous Results</h3>
+  {% if history %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Prediction</th>
+          <th>Confidence</th>
+          <th>Gender</th>
+          <th>Bias</th>
+          <th>Text</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in history %}
+        <tr>
+          <td>{{ row.id }}</td>
+          <td>{{ row.prediction_label }}</td>
+          <td>{{ '%.2f'|format(row.confidence) }}</td>
+          <td>{{ row.gender }}</td>
+          <td>{{ '%.2f'|format(row.bias) }}</td>
+          <td class="clamp">{{ row.text }}</td>
+          <td><a href="{{ url_for('candidate_bias_analysis', candidate_id=row.id) }}" class="analyze-link">Analyze</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if trend_chart %}
+  <figure class="chart-card trend">
+    <figcaption>Bias Trend Over Time</figcaption>
+    <img src="data:image/png;base64,{{ trend_chart }}" alt="Bias trend chart">
+  </figure>
+  {% endif %}
+  {% else %}
+    <p class="empty-state">No previous results yet.</p>
+  {% endif %}
+</section>
+
+  <script>
+    document.querySelectorAll('.quick-tag').forEach((button) => {
+      button.addEventListener('click', () => {
+        const textarea = document.getElementById('candidate-text');
+        if (textarea) {
+          textarea.value = button.dataset.text;
+          textarea.focus();
+        }
+      });
+    });
+  </script>
+{% endblock %}

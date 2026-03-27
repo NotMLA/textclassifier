@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Services | Hiring Classifier{% endblock %}
+{% block content %}
+<section class="hero-card reveal">
+  <h2>Advanced Services</h2>
+  <p class="subtitle">All advanced features in one place for {{ email }}</p>
+</section>
+
+<section class="stats-grid reveal">
+  <article class="stat-card">
+    <span>Total Analyses</span>
+    <strong>{{ stats.total }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Suitable Candidates</span>
+    <strong>{{ stats.suitable }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Avg Confidence</span>
+    <strong>{{ '%.2f'|format(stats.avg_confidence) }}</strong>
+  </article>
+  <article class="stat-card">
+    <span>Avg Bias</span>
+    <strong>{{ '%.2f'|format(stats.avg_bias) }}</strong>
+  </article>
+</section>
+
+<section class="panel reveal delay-1">
+  <h3>Services</h3>
+  <div class="advanced-grid">
+    <div class="advanced-card advanced-batch">
+      <h4>Batch Upload</h4>
+      <p>Process multiple candidates at once from CSV.</p>
+      <form method="post" action="{{ url_for('batch_process') }}" enctype="multipart/form-data" class="advanced-form">
+        <input type="file" name="batch_file" accept=".csv" required class="advanced-file-input">
+        <button type="submit" class="advanced-action" {% if not trained %}disabled{% endif %}>Upload Batch</button>
+      </form>
+      {% if not trained %}
+      <p class="muted-note">Train a model on Dashboard first.</p>
+      {% endif %}
+    </div>
+
+    <div class="advanced-card advanced-metrics">
+      <h4>Performance Metrics</h4>
+      <p>Precision, recall, F1-score and confusion matrix.</p>
+      <a href="{{ url_for('performance_metrics') }}" class="advanced-link">Open Metrics</a>
+    </div>
+
+    <div class="advanced-card advanced-debias">
+      <h4>Debiasing Dashboard</h4>
+      <p>Interactive bias analysis and mitigation plan.</p>
+      {% if stats.total > 0 %}
+      <a href="{{ url_for('debiasing_dashboard') }}" class="advanced-link">Open Debiasing</a>
+      {% else %}
+      <button class="advanced-disabled" disabled>Analyze first</button>
+      {% endif %}
+    </div>
+
+    <div class="advanced-card advanced-report">
+      <h4>PDF Report</h4>
+      <p>Download complete model and fairness report.</p>
+      {% if stats.total > 0 %}
+      <a href="{{ url_for('download_report') }}" class="advanced-link">Download Report</a>
+      {% else %}
+      <button class="advanced-disabled" disabled>Analyze first</button>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
